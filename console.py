@@ -19,6 +19,7 @@ H = {"X-Auth": g.key}
 cur = None
 seq = 0
 loot_dir = os.path.expanduser("~/loot")
+SEQ_LOCK = threading.Lock()
 
 HELP = """ls | in <id> | loot | dl <fid> | link | q
 attached: shell commands, or .leave .info .ls .cd .get .put .steal .grab .shot .cam
@@ -45,9 +46,12 @@ def pump():
         if cur:
             sid = cur
             try:
-                j = json.loads(api("/api/out?sid=%s&after=%d" % (sid, seq)))
+                with SEQ_LOCK:
+                    after = seq
+                j = json.loads(api("/api/out?sid=%s&after=%d" % (sid, after)))
                 if sid == cur and j.get("lines"):
-                    seq = j["seq"]
+                    with SEQ_LOCK:
+                        seq = j["seq"]
                     sys.stdout.write("".join(j["lines"]))
                     sys.stdout.flush()
             except Exception:
@@ -108,7 +112,8 @@ def main():
                 if cmd in ("ls", "list"):
                     show_sessions()
                 elif cmd == "in" and len(c) > 1:
-                    cur, seq = c[1], 0
+                    with SEQ_LOCK:
+                        cur, seq = c[1], 0
                     print("attached %s — .leave to detach" % cur)
                 elif cmd == "loot":
                     show_loot()
